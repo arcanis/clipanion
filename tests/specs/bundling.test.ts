@@ -50,7 +50,7 @@ describe(`Tree shaking`, () => {
 });
 
 describe(`Browser support`, () => {
-  it(`should only keep the command Options used in the bundle`, async () => {
+  it(`should omit Node builtins from the browser module`, async () => {
     await xfs.mktempPromise(async tempDir => {
       const packPath = await packPromise;
 
@@ -78,11 +78,10 @@ describe(`Browser support`, () => {
         onwarn: warning => warnings.push(warning),
       });
 
-      expect(warnings).toHaveLength(1);
-      expect(warnings).toMatchObject([{
-        code: `UNRESOLVED_IMPORT`,
-        source: `tty`,
-      }]);
+      expect(warnings.map(({code, source}) => [code, source]).sort()).toEqual([
+        [`UNRESOLVED_IMPORT`, `async_hooks`],
+        [`UNRESOLVED_IMPORT`, `tty`],
+      ]);
     });
   }, 20000);
 });

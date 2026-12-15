@@ -23,6 +23,7 @@ export default {
   ],
   preserveModules: true,
   external: [
+    `async_hooks`,
     `tty`,
     `typanion`,
   ],
