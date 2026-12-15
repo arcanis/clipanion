@@ -26,8 +26,7 @@ export function getCaptureActivator(context: BaseContext) {
     if (context.stdout === process.stdout && context.stderr === process.stderr)
       return null;
 
-    const {AsyncLocalStorage: LazyAsyncLocalStorage} = require(`async_hooks`);
-    contextStorage = gContextStorage = new LazyAsyncLocalStorage();
+    contextStorage = gContextStorage = new AsyncLocalStorage();
 
     const origStdoutWrite = process.stdout._write;
     process.stdout._write = function (chunk, encoding, cb) {

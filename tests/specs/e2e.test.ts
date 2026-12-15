@@ -71,6 +71,39 @@ runExit(class MainCommand extends Command {
         stderr: ``,
         stdout: `Hello World!\n`,
       });
+
+      await xfs.writeFilePromise(`${tempDir}/capture.mjs` as PortablePath,
+        `import assert from "node:assert/strict";
+import {PassThrough} from "node:stream";
+import {Cli, Command} from "clipanion";
+
+class CaptureCommand extends Command {
+  async execute() {
+    await Promise.resolve();
+    process.stdout.write("captured stdout");
+    process.stderr.write("captured stderr");
+  }
+}
+
+const stdout = new PassThrough();
+const stderr = new PassThrough();
+let output = "";
+let errors = "";
+stdout.on("data", data => output += data.toString());
+stderr.on("data", data => errors += data.toString());
+
+const cli = Cli.from([CaptureCommand], {enableCapture: true});
+assert.equal(await cli.run([], {stdout, stderr}), 0);
+assert.equal(output, "captured stdout");
+assert.equal(errors, "captured stderr");`,
+      );
+
+      const captured = await execUtils.execvp(`node`, [`${tempDir}/capture.mjs`], {cwd: tempDir});
+      expect(captured).toEqual({
+        code: 0,
+        stderr: ``,
+        stdout: ``,
+      });
     });
   }, 20000);
 
