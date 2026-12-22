@@ -261,11 +261,11 @@ run -a=value
 # => TestCommand {"arg": "value"}
 
 run --arg=-42
-# => TestCommand {"arg": "-42"}
-
 run --arg -42
-# => Invalid! Option `-42` doesn't exist.
+# => TestCommand {"arg": "-42"}
 ```
+
+Named options also accept negative decimal numbers, including scientific notation, as separate arguments. For other option-like values starting with `-`, use the `--arg=value` syntax.
 
 Be careful, by default, options that accept an argument must receive one on the CLI (ie `--foo --bar` wouldn't be valid if `--foo` accepts an argument).
 
