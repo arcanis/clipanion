@@ -2,7 +2,7 @@ import {NodeType, SpecialToken} from './constants';
 import * as errors              from './errors';
 
 import {
-  BATCH_REGEX, BINDING_REGEX, HELP_REGEX, OPTION_REGEX,
+  BATCH_REGEX, BINDING_REGEX, HELP_REGEX, OPTION_REGEX, NEGATIVE_NUMBER_REGEX,
   HELP_COMMAND_INDEX,
   IS_DEBUG,
 } from './constants';
@@ -526,12 +526,17 @@ export function execute<T extends string, R, S extends CallbackStore<T, R>>(stor
   }
 }
 
+function isOptionValue(state: RunState, segment: string) {
+  return state.ignoreOptions || segment === `-` || !segment.startsWith(`-`) || NEGATIVE_NUMBER_REGEX.test(segment);
+}
+
 export const tests = {
   always: () => {
     return true;
   },
-  isOptionLike: (state: RunState, segment: string) => {
-    return !state.ignoreOptions && (segment !== `-` && segment.startsWith(`-`));
+  isOptionValue,
+  isNotOptionValue: (state: RunState, segment: string) => {
+    return !isOptionValue(state, segment);
   },
   isNotOptionLike: (state: RunState, segment: string) => {
     return state.ignoreOptions || segment === `-` || !segment.startsWith(`-`);
@@ -1002,14 +1007,14 @@ export class CommandBuilder<Context> {
           // We can provide better errors when another option or EndOfInput is encountered
           registerStatic(machine, lastNode, SpecialToken.EndOfInput, NodeType.ErrorNode, `setOptionArityError`);
           registerStatic(machine, lastNode, SpecialToken.EndOfPartialInput, NodeType.ErrorNode, `setOptionArityError`);
-          registerDynamic(machine, lastNode, `isOptionLike`, NodeType.ErrorNode, `setOptionArityError`);
+          registerDynamic(machine, lastNode, `isNotOptionValue`, NodeType.ErrorNode, `setOptionArityError`);
 
           // If the option has a single argument, no need to store it in an array
           const action: keyof typeof reducers = option.arity === 1
             ? `setStringValue`
             : `pushStringValue`;
 
-          registerDynamic(machine, lastNode, `isNotOptionLike`, nextNode, action);
+          registerDynamic(machine, lastNode, `isOptionValue`, nextNode, action);
 
           lastNode = nextNode;
         }

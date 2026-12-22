@@ -799,6 +799,48 @@ describe(`Advanced`, () => {
     expect(cli.process([`--point`, `1`, `2`, `3`])).toMatchObject({point: [`1`, `2`, `3`]});
   });
 
+  it(`should accept negative numeric arguments to named options`, async () => {
+    class RotateCommand extends Command {
+      degree = Option.String(`-d,--degree`);
+      verbose = Option.Boolean(`--verbose`);
+      async execute() {}
+    }
+
+    const cli = Cli.from([RotateCommand]);
+
+    expect(cli.process([`-d`, `-90`])).toMatchObject({degree: `-90`});
+    expect(cli.process([`--degree`, `-0.5`])).toMatchObject({degree: `-0.5`});
+    expect(cli.process([`--degree`, `-.5e+2`, `--verbose`])).toMatchObject({degree: `-.5e+2`, verbose: true});
+    expect(cli.process([`--degree=-90`])).toMatchObject({degree: `-90`});
+  });
+
+  it(`should accept negative numeric arguments in tuple options`, async () => {
+    class PointCommand extends Command {
+      point = Option.String(`--point`, {arity: 3});
+      async execute() {}
+    }
+
+    const cli = Cli.from([PointCommand]);
+
+    expect(cli.process([`--point`, `-1`, `2`, `-3e-4`])).toMatchObject({point: [`-1`, `2`, `-3e-4`]});
+  });
+
+  it(`should still reject option-like strings used as separate arguments`, async () => {
+    class RotateCommand extends Command {
+      degree = Option.String(`--degree`);
+      verbose = Option.Boolean(`--verbose`);
+      async execute() {}
+    }
+
+    const cli = Cli.from([RotateCommand]);
+
+    expect(() => cli.process([`--degree`, `--verbose`])).toThrow(`Not enough arguments to option --degree`);
+    expect(() => cli.process([`--degree`, `-90abc`])).toThrow(`Not enough arguments to option --degree`);
+    expect(() => cli.process([`-90`])).toThrow(`Invalid option name`);
+    expect(cli.process([`--degree=-90abc`])).toMatchObject({degree: `-90abc`});
+    expect(cli.process([`--degree`, `-`])).toMatchObject({degree: `-`});
+  });
+
   it(`should extract tuples from complex options surrounded by rest arguments`, async () => {
     class PointCommand extends Command {
       point = Option.String(`--point`, {arity: 3});
