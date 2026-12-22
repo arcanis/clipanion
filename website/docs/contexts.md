@@ -29,7 +29,7 @@ If you'd prefer for this to be automatically handled by Clipanion so that all wr
 
 ## Context Switches
 
-When calling the `this.cli` API, the `run` function takes a *partial* context object - contrary to the usual `cli.run` and `cli.runExit` functions, which require a full context. This partial context will then be applied on top of the current one, so forwarded commands will automatically inherit the context you don't override.
+When calling `this.cli.run` within a command, you can pass a *partial* context object. These overrides are applied on top of the current context, so forwarded commands inherit the fields you don't override. When calling `cli.run` or `cli.runExit` directly, provide the custom context fields; the base context fields have defaults.
 
 ```ts twoslash
 import {Command} from 'clipanion';
