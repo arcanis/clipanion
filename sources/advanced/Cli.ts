@@ -173,8 +173,9 @@ export type MiniCli<Context extends BaseContext> = CliOptions & {
    * @param command The `Command` whose usage will be returned or `null` to return the usage of all commands.
    * @param opts.detailed If `true`, the usage of a command will also include its description, details, and examples. Doesn't have any effect if `command` is `null` or doesn't have a `usage` property.
    * @param opts.prefix The prefix displayed before each command. Defaults to `$`.
+   * @param opts.path The command path to display. Defaults to its first registered path.
    */
-  usage(command?: CommandClass<Context> | Command<Context> | null, opts?: {detailed?: boolean, prefix?: string}): string;
+  usage(command?: CommandClass<Context> | Command<Context> | null, opts?: {detailed?: boolean, prefix?: string, path?: Array<string>}): string;
 };
 
 export type MandatoryContextKeys<Context extends BaseContext> = keyof MandatoryContext<Context>;
@@ -591,7 +592,7 @@ export class Cli<Context extends BaseContext = BaseContext> implements Omit<Mini
     return data;
   }
 
-  usage(command: CommandClass<Context> | Command<Context> | null = null, {colored, detailed = false, prefix = `$ `}: {colored?: boolean, detailed?: boolean, prefix?: string} = {}) {
+  usage(command: CommandClass<Context> | Command<Context> | null = null, {colored, detailed = false, prefix = `$ `, path}: {colored?: boolean, detailed?: boolean, prefix?: string, path?: Array<string>} = {}) {
     // In case the default command is the only one, we can just show the command help rather than the general one
     if (command === null) {
       for (const commandClass of this.registrations.keys()) {
@@ -697,7 +698,7 @@ export class Cli<Context extends BaseContext = BaseContext> implements Omit<Mini
       result += formatMarkdownish(`You can also print more details about any of these commands by calling them with the \`-h,--help\` flag right after the command name.`, {format: this.format(colored), paragraphs: true});
     } else {
       if (!detailed) {
-        const {usage} = this.getUsageByRegistration(commandClass);
+        const {usage} = this.getUsageByRegistration(commandClass, {path});
         result += `${this.format(colored).bold(prefix)}${usage}\n`;
       } else {
         const {
@@ -716,7 +717,7 @@ export class Cli<Context extends BaseContext = BaseContext> implements Omit<Mini
           result += `\n`;
         }
 
-        const {usage, options} = this.getUsageByRegistration(commandClass, {inlineOptions: false});
+        const {usage, options} = this.getUsageByRegistration(commandClass, {inlineOptions: false, path});
 
         result += `${this.format(colored).bold(prefix)}${usage}\n`;
 
@@ -794,7 +795,7 @@ export class Cli<Context extends BaseContext = BaseContext> implements Omit<Mini
     return colored ?? this.enableColors ?? Cli.defaultContext.colorDepth > 1 ? richFormat : textFormat;
   }
 
-  protected getUsageByRegistration(klass: CommandClass<Context>, opts?: {detailed?: boolean; inlineOptions?: boolean}) {
+  protected getUsageByRegistration(klass: CommandClass<Context>, opts?: {detailed?: boolean; inlineOptions?: boolean; path?: Array<string>}) {
     const record = this.registrations.get(klass);
     if (typeof record === `undefined`)
       throw new Error(`Assertion failed: Unregistered command`);
@@ -802,7 +803,7 @@ export class Cli<Context extends BaseContext = BaseContext> implements Omit<Mini
     return this.getUsageByIndex(record.index, opts);
   }
 
-  protected getUsageByIndex(n: number, opts?: {detailed?: boolean; inlineOptions?: boolean}) {
+  protected getUsageByIndex(n: number, opts?: {detailed?: boolean; inlineOptions?: boolean; path?: Array<string>}) {
     return this.builder.getBuilderByIndex(n).usage(opts);
   }
 }

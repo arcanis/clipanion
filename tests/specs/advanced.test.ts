@@ -228,6 +228,30 @@ describe(`Advanced`, () => {
         expect(await runCli(cli, [`a`, `-h=2`])).toEqual(cli.usage(CommandA2, {detailed: true}));
         expect(await runCli(cli, [`a`, `-h=2`])).toEqual(await runCli(cli, [`a`, `two`, `--help`]));
       });
+
+      it(`shows the matching aliases in help and syntax suggestions`, async () => {
+        class ListCommand extends Command {
+          static paths = [[`list`, `files`], [`list`, `folders`], [`show`]];
+
+          verbose = Option.Boolean(`--verbose`);
+
+          async execute() {log(this);}
+        }
+
+        const cli = new Cli({enableColors: false, binaryName: `cli`});
+        cli.register(ListCommand);
+
+        const help = await runCli(cli, [`list`, `--help`]);
+        expect(help).toContain(`0. cli list files [--verbose]`);
+        expect(help).toContain(`1. cli list folders [--verbose]`);
+        expect(help).not.toContain(`cli show`);
+        expect(await runCli(cli, [`list`, `-h=1`])).toEqual(await runCli(cli, [`list`, `folders`, `--help`]));
+        expect(await runCli(cli, [`list`, `-h=1`])).toContain(`$ cli list folders [--verbose]`);
+        expect(await runCli(cli, [`show`, `--help`])).toContain(`$ cli show [--verbose]`);
+
+        await expect(runCli(cli, [`list`])).rejects.toThrow(/0\. cli list files \[--verbose\]\n\s+1\. cli list folders \[--verbose\]/);
+        expect(cli.usage(ListCommand)).toContain(`$ cli list files [--verbose]`);
+      });
     });
 
     describe(`version`, () => {

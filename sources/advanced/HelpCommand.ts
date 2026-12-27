@@ -4,7 +4,7 @@ import {BaseContext, CliContext} from './Cli';
 import {Command}                 from './Command';
 
 export class HelpCommand<Context extends BaseContext> extends Command<Context> {
-  private commands: Array<number> = [];
+  private commands: Array<{command: number, path: Array<string>}> = [];
   private index?: number;
 
   static from<Context extends BaseContext>(state: RunState, contexts: Array<CliContext<Context>>) {
@@ -14,7 +14,7 @@ export class HelpCommand<Context extends BaseContext> extends Command<Context> {
     for (const opt of state.options) {
       switch (opt.name) {
         case `-c`: {
-          command.commands.push(Number(opt.value));
+          command.commands.push(opt.value);
         } break;
         case `-i`: {
           command.index = Number(opt.value);
@@ -37,14 +37,15 @@ export class HelpCommand<Context extends BaseContext> extends Command<Context> {
     if (commands.length === 0) {
       this.context.stdout.write(this.cli.usage());
     } else if (commands.length === 1) {
-      this.context.stdout.write(this.cli.usage(this.contexts[commands[0]].commandClass, {detailed: true}));
+      const [{command, path}] = commands;
+      this.context.stdout.write(this.cli.usage(this.contexts[command].commandClass, {detailed: true, path}));
     } else if (commands.length > 1) {
       this.context.stdout.write(`Multiple commands match your selection:\n`);
       this.context.stdout.write(`\n`);
 
       let index = 0;
-      for (const command of this.commands)
-        this.context.stdout.write(this.cli.usage(this.contexts[command].commandClass, {prefix: `${index++}. `.padStart(5)}));
+      for (const {command, path} of commands)
+        this.context.stdout.write(this.cli.usage(this.contexts[command].commandClass, {path, prefix: `${index++}. `.padStart(5)}));
 
       this.context.stdout.write(`\n`);
       this.context.stdout.write(`Run again with -h=<index> to see the longer details of any of those commands.\n`);
