@@ -660,13 +660,14 @@ export const reducers = {
   inhibateOptions: (state: RunState) => {
     return {...state, ignoreOptions: true};
   },
-  useHelp: (state: RunState, segment: string, segmentIndex: number, command: number) => {
+  useHelp: (state: RunState, segment: string, segmentIndex: number, command: number, path: Array<string>) => {
     const [, /* name */, index] = segment.match(HELP_REGEX)!;
+    const candidate = {command, path};
 
     if (typeof index !== `undefined`) {
-      return {...state, options: [{name: `-c`, value: String(command)}, {name: `-i`, value: index}]};
+      return {...state, options: [{name: `-c`, value: candidate}, {name: `-i`, value: index}]};
     } else {
-      return {...state, options: [{name: `-c`, value: String(command)}]};
+      return {...state, options: [{name: `-c`, value: candidate}]};
     }
   },
   setError: (state: RunState, segment: string, segmentIndex: number, errorMessage: string) => {
@@ -780,7 +781,7 @@ export class CommandBuilder<Context> {
     this.context = context;
   }
 
-  usage({detailed = true, inlineOptions = true}: {detailed?: boolean; inlineOptions?: boolean} = {}) {
+  usage({detailed = true, inlineOptions = true, path = this.paths[0]}: {detailed?: boolean; inlineOptions?: boolean; path?: Array<string>} = {}) {
     const segments = [this.cliOpts.binaryName];
 
     const detailedOptionList: Array<{
@@ -791,8 +792,8 @@ export class CommandBuilder<Context> {
       required: boolean;
     }> = [];
 
-    if (this.paths.length > 0)
-      segments.push(...this.paths[0]);
+    if (typeof path !== `undefined`)
+      segments.push(...path);
 
     if (detailed) {
       for (const {preferredName, nameSet, arity, hidden, description, required} of this.options) {
@@ -832,15 +833,10 @@ export class CommandBuilder<Context> {
       throw new Error(`Assertion failed: No context attached`);
 
     const machine = makeStateMachine();
-    let firstNode = NodeType.InitialNode;
 
-    const candidateUsage = this.usage().usage;
     const requiredOptions = this.options
       .filter(opt => opt.required)
       .map(opt => opt.nameSet);
-
-    firstNode = injectNode(machine, makeNode());
-    registerStatic(machine, NodeType.InitialNode, SpecialToken.StartOfInput, firstNode, [`setCandidateState`, {candidateUsage, requiredOptions}]);
 
     const positionalArgument = this.arity.proxy
       ? `always`
@@ -851,7 +847,9 @@ export class CommandBuilder<Context> {
       : [[]];
 
     for (const path of paths) {
-      let lastPathNode = firstNode;
+      let lastPathNode = injectNode(machine, makeNode());
+      const candidateUsage = this.usage({path}).usage;
+      registerStatic(machine, NodeType.InitialNode, SpecialToken.StartOfInput, lastPathNode, [`setCandidateState`, {candidateUsage, requiredOptions}]);
 
       // We allow options to be specified before the path. Note that we
       // only do this when there is a path, otherwise there would be
@@ -873,14 +871,14 @@ export class CommandBuilder<Context> {
           // Note that we do not do this for the last part, otherwise there would be
           // some redundancy with the `useHelp` attached later.
           const helpNode = injectNode(machine, makeNode());
-          registerDynamic(machine, lastPathNode, `isHelp`, helpNode, [`useHelp`, this.cliIndex]);
+          registerDynamic(machine, lastPathNode, `isHelp`, helpNode, [`useHelp`, this.cliIndex, path]);
           registerStatic(machine, helpNode, SpecialToken.EndOfInput, NodeType.SuccessNode, [`setSelectedIndex`, HELP_COMMAND_INDEX]);
         }
       }
 
       if (this.arity.leading.length > 0 || !this.arity.proxy) {
         const helpNode = injectNode(machine, makeNode());
-        registerDynamic(machine, lastPathNode, `isHelp`, helpNode, [`useHelp`, this.cliIndex]);
+        registerDynamic(machine, lastPathNode, `isHelp`, helpNode, [`useHelp`, this.cliIndex, path]);
         registerDynamic(machine, helpNode, `always`, helpNode, `pushExtra`);
         registerStatic(machine, helpNode, SpecialToken.EndOfInput, NodeType.SuccessNode, [`setSelectedIndex`, HELP_COMMAND_INDEX]);
 
